@@ -6,6 +6,6 @@ window.RF_CONFIG = {
   supabasePublishableKey: 'sb_publishable_Ni8znhRMe9YBjNfYut4Atg_LD-jbRIt',
   repositoryUrl: 'https://github.com/filippo-costa/rf-portable-lab',  // Es. 'https://github.com/NOME-ACCOUNT/rf-portable-lab'
   labName: 'RF Portable Lab',
-  organization: 'Laboratorio dipartimentale',
+  organization: 'Università di Pisa',
   timezone: 'Europe/Rome'
 };
