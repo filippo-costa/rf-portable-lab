@@ -15,6 +15,17 @@
   const uid = () => (window.crypto?.randomUUID?.() || `demo-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const configured = Boolean(CFG.supabaseUrl && CFG.supabasePublishableKey);
+  // Il dominio va verificato esattamente; studenti.unipi.it NON e' un dominio docente.
+  const normalizedEmail = email => String(email||'').trim().toLowerCase();
+  const isTeacherEmail = email => /^[a-z0-9._%+\-]+@(unipi\.it|ing\.unipi\.it)$/.test(normalizedEmail(email));
+  const expectedTeacherCode = email => {
+    if (!isTeacherEmail(email)) return null;
+    const user = normalizedEmail(email).split('@')[0];
+    if (!user.includes('.')) return null;
+    const surname = user.split('.').pop();
+    if (!/^[a-z][a-z-]*[a-z]$/.test(surname)) return null;
+    return surname[0].toUpperCase()+surname.slice(1,-1)+surname.slice(-1).toUpperCase();
+  };
   const state = {mode:configured?'live':'demo',role:'visitor',demoRole:localStorage.getItem('rf_demo_role')||'teacher',week:monday(today),selected:null,filter:'Tutte',resources:[],busy:[],bookings:[],requests:[],teachers:[],teacherError:null,session:null,user:null,client:null,working:false};
   const app = document.getElementById('app');
   const currencyStatus = status => ({pending:'In attesa',approved:'Approvata',rejected:'Respinta',cancelled:'Annullata',active:'Confermata'})[status]||status;
@@ -124,10 +135,14 @@
     <div class="section grid grid-2"><div class="card"><h3>Per i docenti</h3><p>Le prenotazioni sono immediatamente confermate, salvo indisponibilità. È possibile prenotare più strumenti e ripetere una sessione per più settimane.</p><a class="btn btn-secondary btn-sm" href="#teacher">Area docenti →</a></div><div class="card"><h3>Per gli studenti</h3><p>La richiesta individuale non riserva automaticamente uno strumento: il responsabile la valuterà in base agli impegni didattici.</p><a class="btn btn-outline btn-sm" href="#student">Richiedi una sessione →</a></div></div>`;
   }
   function roleGate(role) {
-    if (state.mode==='demo') { if (role==='admin' && state.role!=='admin') return '<div class="alert">Per utilizzare il pannello, seleziona il profilo Responsabile da <a href="#account"><u>Esplora demo</u></a>.</div>'; return ''; }
-    if (!state.user) return `<div class="alert info"><strong>Accesso necessario.</strong> Prima di procedere, accedi con la tua email tramite il link di verifica. <a href="#account"><u>Vai all'accesso →</u></a></div>`;
-    if (role==='teacher' && !['teacher','admin'].includes(state.role)) return `<div class="alert"><strong>Profilo non abilitato.</strong> Il tuo indirizzo non è nell'elenco docenti autorizzati. Contatta il responsabile del laboratorio.</div>`;
-    if (role==='admin' && state.role!=='admin') return `<div class="alert">L'area di gestione è riservata ai responsabili.</div>`;
+    if (state.mode==='demo') {
+      if (role==='admin' && state.role!=='admin')
+        return '<div class="alert">Per utilizzare il pannello, seleziona il profilo Responsabile da <a href="#account"><u>Esplora demo</u></a>.</div>';
+      return '';
+    }
+    if (role!=='admin') return ''; // Prenotazioni/richieste pubbliche senza login.
+    if (!state.user) return '<div class="alert info"><strong>Accesso riservato al responsabile.</strong> <a href="#account"><u>Vai all’accesso →</u></a></div>';
+    if (state.role!=='admin') return '<div class="alert">Area riservata al responsabile del laboratorio.</div>';
     return '';
   }
   function bookingTable() {
@@ -136,26 +151,47 @@
     return `<div class="table-wrap"><table><thead><tr><th>Lezione</th><th>Data e ora</th><th>LiteVNA</th><th>Stato</th><th></th></tr></thead><tbody>${b.map(x=>`<tr><td><strong>${esc(x.course)}</strong><br><span class="tiny muted">${esc(x.title)}</span></td><td>${humanTime(x.starts_at)}</td><td><strong>${x.quantity}</strong> / 10</td><td><span class="pill green">Confermata</span></td><td>${(state.mode==='demo'||state.role==='admin'||state.user?.id===x.teacher_id)?`<button data-action="cancel-booking" data-id="${esc(x.id)}" class="btn btn-red btn-sm">Annulla</button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
   }
   function teacher() {
-    const d=getSelected();const may=state.mode==='demo'||['teacher','admin'].includes(state.role);const gate=roleGate('teacher');
-    return `${pageHead('Prenotazione docenti','Programma una lezione','Prenota gli strumenti necessari alle esercitazioni. La conferma è immediata quando le postazioni sono libere.')}${modeNotice()}${gate}
-    <div class="grid grid-2" class="booking-layout"><div class="card form-card"><h3>Nuova prenotazione</h3><p>Seleziona fascia oraria, insegnamento e numero di LiteVNA. La prenotazione blocca solo gli strumenti effettivamente richiesti.</p>
-      <form id="teacher-form" class="form-section"><div class="form-grid"><div class="field"><label for="teacher-course">Insegnamento *</label><input id="teacher-course" name="course" maxlength="120" placeholder="Es. Campi elettromagnetici" required ${!may?'disabled':''}></div><div class="field"><label for="teacher-title">Attività</label><input id="teacher-title" name="title" maxlength="160" placeholder="Es. Misura filtri RF" ${!may?'disabled':''}></div><div class="field"><label for="teacher-date">Data *</label><input id="teacher-date" name="date" type="date" min="${dateId(today)}" value="${esc(d.date)}" required ${!may?'disabled':''}></div><div class="field"><label for="teacher-slot">Fascia oraria *</label><select id="teacher-slot" name="slot" ${!may?'disabled':''}>${slotOpts(d.start)}</select></div><div class="field"><label for="teacher-quantity">Numero di LiteVNA (1–10) *</label><input id="teacher-quantity" name="quantity" type="number" min="1" max="10" value="10" required ${!may?'disabled':''}></div><div class="field"><label for="teacher-repeat">Ripeti la lezione</label><select name="repeat" ${!may?'disabled':''}><option value="1">Solo questa data</option><option value="2">Ogni settimana · 2 volte</option><option value="4">Ogni settimana · 4 volte</option><option value="6">Ogni settimana · 6 volte</option><option value="8">Ogni settimana · 8 volte</option></select></div></div><div class="form-actions" style="margin-top:24px"><button type="submit" class="btn btn-secondary" ${!may?'disabled':''}>Conferma prenotazione →</button><a href="#calendar" class="btn btn-outline">Controlla il calendario</a></div></form>
-    </div><aside class="card"><h3>Come funziona</h3><ul class="list-clean"><li>✓ Accesso riservato ai docenti autorizzati.</li><li>✓ Prenotazione immediata delle postazioni libere.</li><li>✓ Le date ricorrenti sono confermate tutte insieme o nessuna.</li><li>✓ Non vengono cancellate richieste studenti già approvate.</li><li>✓ Annullamento della propria prenotazione dal riepilogo.</li></ul></aside></div>
-    <section class="section"><div class="section-heading"><div><h2>${state.role==='admin'?'Prenotazioni del laboratorio':'Le tue prenotazioni'}</h2><p>Gli impegni programmati nel sistema.</p></div></div>${bookingTable()}</section>`;
+    const d=getSelected();
+    const may=state.mode==='live'||['teacher','admin'].includes(state.role);
+    return `${pageHead('Prenotazione docenti','Programma una lezione','Prenotazione diretta senza login per indirizzi @unipi.it e @ing.unipi.it. La conferma è immediata quando gli strumenti sono liberi.')}${modeNotice()}
+    <div class="grid grid-2 booking-layout"><div class="card form-card"><h3>Nuova prenotazione</h3>
+      <p>Inserisci la tua email universitaria e il codice docente, poi scegli la lezione. Per studenti ed esterni utilizza <a href="#student"><u>Richiesta studente</u></a>.</p>
+      <form id="teacher-form" class="form-section"><div class="form-grid">
+      <div class="field"><label for="teacher-email">Email docente *</label><input id="teacher-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="nome.cognome@unipi.it" required ${!may?'disabled':''}></div>
+      <div class="field"><label for="teacher-code">Codice docente *</label><input id="teacher-code" name="code" type="text" autocomplete="off" maxlength="60" placeholder="Es. RossI" required ${!may?'disabled':''}><span class="tiny muted">Cognome dopo l'ultimo punto dell'email, con prima e ultima lettera maiuscole.</span></div>
+      <div class="field"><label for="teacher-course">Insegnamento *</label><input id="teacher-course" name="course" maxlength="120" placeholder="Es. Campi elettromagnetici" required ${!may?'disabled':''}></div>
+      <div class="field"><label for="teacher-title">Attività</label><input id="teacher-title" name="title" maxlength="160" placeholder="Es. Misura filtri RF" ${!may?'disabled':''}></div>
+      <div class="field"><label for="teacher-date">Data *</label><input id="teacher-date" name="date" type="date" min="${dateId(today)}" value="${esc(d.date)}" required ${!may?'disabled':''}></div>
+      <div class="field"><label for="teacher-slot">Fascia oraria *</label><select id="teacher-slot" name="slot" ${!may?'disabled':''}>${slotOpts(d.start)}</select></div>
+      <div class="field"><label for="teacher-quantity">Numero di LiteVNA (1–10) *</label><input id="teacher-quantity" name="quantity" type="number" min="1" max="10" value="1" required ${!may?'disabled':''}></div>
+      <div class="field"><label for="teacher-repeat">Ripeti la lezione</label><select name="repeat" ${!may?'disabled':''}><option value="1">Solo questa data</option><option value="2">Ogni settimana · 2 volte</option><option value="4">Ogni settimana · 4 volte</option><option value="6">Ogni settimana · 6 volte</option><option value="8">Ogni settimana · 8 volte</option></select></div>
+      </div><div class="form-actions" style="margin-top:24px"><button type="submit" class="btn btn-secondary" ${!may?'disabled':''}>Conferma prenotazione →</button><a href="#calendar" class="btn btn-outline">Controlla il calendario</a></div></form>
+    </div><aside class="card"><h3>Come funziona</h3><ul class="list-clean">
+      <li>✓ Nessun login o email di verifica richiesti per la prenotazione.</li>
+      <li>✓ Sono ammessi solo i domini docenti indicati.</li>
+      <li>✓ La disponibilità viene verificata sul database, anche per le ripetizioni.</li>
+      <li>✓ Per annullare una prenotazione pubblica, rivolgersi al responsabile.</li>
+    </ul><p class="tiny muted" style="margin-top:16px">Il codice basato sul cognome non è una prova di identità: il responsabile può controllare e annullare prenotazioni sospette.</p></aside></div>
+    ${(state.mode==='demo'||state.role==='admin')?`<section class="section"><div class="section-heading"><div><h2>Prenotazioni del laboratorio</h2></div></div>${bookingTable()}</section>`:'<section class="section"><div class="callout blue"><div><h3>Prenotazioni condivise</h3><p>Le postazioni riservate risultano subito occupate nel calendario pubblico. I dati personali delle prenotazioni non sono pubblici.</p></div><a class="btn btn-outline btn-sm" href="#calendar">Apri calendario →</a></div></section>'}`;
   }
   function reqTable() {
     const arr=state.requests.slice(); if(!arr.length) return `<div class="empty"><div class="icon">◎</div><h3>Nessuna richiesta</h3><p>Le richieste inviate e il relativo stato appariranno qui.</p></div>`;
     return `<div class="table-wrap"><table><thead><tr><th>Attività</th><th>Orario richiesto</th><th>Stato</th><th>Note</th><th></th></tr></thead><tbody>${arr.map(r=>`<tr><td><strong>${esc(r.activity)}</strong><br><span class="tiny muted">${esc(r.student_name)}</span></td><td>${humanTime(r.starts_at)}</td><td><span class="pill ${statusClass(r.status)}">${currencyStatus(r.status)}</span></td><td class="tiny">${esc(r.admin_note||'—')}</td><td>${['pending','approved'].includes(r.status)&&(state.mode==='demo'||state.role==='admin'||state.user?.id===r.student_id)?`<button class="btn btn-red btn-sm" data-action="cancel-request" data-id="${esc(r.id)}">Annulla</button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
   }
   function student() {
-    const d=getSelected(); const allowed=state.mode==='demo'||Boolean(state.user);
-    return `${pageHead('Accesso individuale','Richiedi un LiteVNA','Puoi chiedere di utilizzare uno strumento in laboratorio anche fuori dalle lezioni. La richiesta non equivale a una prenotazione confermata.')}${modeNotice()}${roleGate('student')}
-    <div class="grid grid-2" class="booking-layout"><div class="card form-card"><h3>Nuova richiesta</h3><p>Indica l'attività prevista e la fascia oraria preferita. Il responsabile riceverà la richiesta nel pannello di gestione.</p>
-      <form id="student-form"><div class="form-grid"><div class="field"><label for="student-name">Nome e cognome *</label><input id="student-name" name="name" maxlength="120" placeholder="Nome dello studente" required ${!allowed?'disabled':''}></div><div class="field"><label for="student-activity">Motivo della richiesta *</label><select id="student-activity" name="activity" ${!allowed?'disabled':''}><option>Esercitazione individuale</option><option>Attività di tesi</option><option>Progetto didattico</option><option>Altra attività RF</option></select></div><div class="field"><label for="student-date">Data preferita *</label><input id="student-date" name="date" type="date" min="${dateId(today)}" value="${esc(d.date)}" required ${!allowed?'disabled':''}></div><div class="field"><label for="student-slot">Orario *</label><select id="student-slot" name="slot" ${!allowed?'disabled':''}>${slotOpts(d.start)}</select></div></div>
-      <div class="field" style="margin-top:19px"><label for="student-notes">Quale misura vuoi svolgere? *</label><textarea id="student-notes" name="notes" maxlength="1200" placeholder="Descrivi brevemente le misure e gli eventuali accessori necessari" required ${!allowed?'disabled':''}></textarea></div>
-      <div class="form-actions" style="margin-top:24px"><button class="btn btn-secondary" type="submit" ${!allowed?'disabled':''}>Invia richiesta →</button><span class="tiny muted">1 LiteVNA per richiesta · approvazione necessaria</span></div></form></div>
-      <aside class="card"><h3>Uso individuale in Dipartimento</h3><ul class="list-clean"><li>① Scegli la fascia e descrivi le misure.</li><li>② Attendi la valutazione del responsabile.</li><li>③ Se la richiesta è approvata, lo strumento risulta occupato nel calendario.</li><li>④ L'utilizzo avviene solo negli orari autorizzati e con le modalità previste dal Dipartimento.</li></ul></aside></div>
-    <section class="section"><div class="section-heading"><div><h2>${state.role==='admin'?'Richieste del laboratorio':'Stato delle richieste'}</h2><p>Controlla se la richiesta è in attesa, approvata o respinta.</p></div></div>${reqTable()}</section>`;
+    const d=getSelected();
+    return `${pageHead('Accesso individuale','Richiedi un LiteVNA','Modulo senza login per studenti @studenti.unipi.it e altri indirizzi non-docente. Le richieste devono essere approvate dal responsabile.')}${modeNotice()}
+    <div class="grid grid-2 booking-layout"><div class="card form-card"><h3>Nuova richiesta</h3><p>La richiesta non occupa strumenti fino all'approvazione.</p>
+      <form id="student-form"><div class="form-grid">
+      <div class="field"><label for="student-name">Nome e cognome *</label><input id="student-name" name="name" maxlength="120" placeholder="Nome dello studente" required></div>
+      <div class="field"><label for="student-email">Email studente / esterno *</label><input id="student-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="nome@studenti.unipi.it" required></div>
+      <div class="field"><label for="student-activity">Motivo della richiesta *</label><select id="student-activity" name="activity"><option>Esercitazione individuale</option><option>Attività di tesi</option><option>Progetto didattico</option><option>Altra attività RF</option></select></div>
+      <div class="field"><label for="student-date">Data preferita *</label><input id="student-date" name="date" type="date" min="${dateId(today)}" value="${esc(d.date)}" required></div>
+      <div class="field"><label for="student-slot">Orario *</label><select id="student-slot" name="slot">${slotOpts(d.start)}</select></div></div>
+      <div class="field" style="margin-top:19px"><label for="student-notes">Quale misura vuoi svolgere? *</label><textarea id="student-notes" name="notes" maxlength="1200" placeholder="Descrivi brevemente le misure e gli eventuali accessori necessari" required></textarea></div>
+      <div class="form-actions" style="margin-top:24px"><button class="btn btn-secondary" type="submit">Invia richiesta →</button><span class="tiny muted">1 LiteVNA per richiesta · approvazione necessaria</span></div></form>
+    </div><aside class="card"><h3>Uso individuale in Dipartimento</h3><ul class="list-clean"><li>① Indica email, fascia e descrizione delle misure.</li><li>② Attendi la valutazione del responsabile.</li><li>③ L'approvazione riserva un LiteVNA nel calendario.</li><li>④ L'utilizzo è consentito solo in Dipartimento.</li></ul><p class="tiny muted">Il modulo non invia automaticamente email di risposta. Per verificare l'esito contatta il responsabile del laboratorio.</p></aside></div>
+    ${(state.mode==='demo'||state.role==='admin')?`<section class="section"><div class="section-heading"><div><h2>Stato delle richieste</h2></div></div>${reqTable()}</section>`:''}`;
   }
   function exCard(x) {return `<a class="card exercise-card" href="#exercise/${x.id}"><span class="index">${esc(x.id)} · ${esc(x.category.toUpperCase())}</span><h3>${esc(x.title)}</h3><p>${esc(x.summary)}</p><div class="tag-row"><span class="tag">${x.minutes} min</span><span class="tag">${esc(x.level)}</span></div><span class="card-link">Apri esercitazione →</span></a>`;}
   function exercises() {const cats=['Tutte',...new Set(EXERCISES.map(x=>x.category))];const arr=state.filter==='Tutte'?EXERCISES:EXERCISES.filter(x=>x.category===state.filter);
@@ -183,7 +219,7 @@
       <section class="section"><h2>Procedure didattiche</h2><div class="table-wrap"><table><thead><tr><th>Codice</th><th>Documento</th><th>Materiale</th></tr></thead><tbody>${EXERCISES.map(x=>`<tr><td class="resource-code">${x.id}</td><td><a style="color:#0a8e83;font-weight:800" href="#exercise/${x.id}">${esc(x.title)}</a></td><td><a href="${x.files[0][1]}" download>Scarica la scheda ↓</a></td></tr>`).join('')}</tbody></table></div></section>`;
   }
   function teacherManagement() {
-    if(state.teacherError) return `<section class="section" id="teacher-management"><h2>Gestione docenti</h2><div class="alert">${esc(state.teacherError)}</div></section>`;
+    if(state.teacherError) return `<section class="section" id="teacher-management"><h2>Gestione accessi autenticati</h2><div class="alert">${esc(state.teacherError)}</div></section>`;
     const teachers=state.teachers.slice().sort((a,b)=>Number(b.is_admin)-Number(a.is_admin)||a.email.localeCompare(b.email));
     const rows=teachers.map(t=>{
       const self=t.email===(state.mode==='demo'?'responsabile@unipi.it':String(state.user?.email||'').toLowerCase());
@@ -194,19 +230,19 @@
         <button type="button" class="btn btn-red btn-sm" data-action="remove-teacher" data-email="${esc(t.email)}" ${locked?'disabled title="Non puoi revocare te stesso"':''}>Revoca</button></div></td></tr>`;
     }).join('');
     return `<section class="section" id="teacher-management">
-      <div class="section-heading"><div><h2>Gestione docenti</h2><p>Autorizza colleghi a prenotare oppure assegna il ruolo di responsabile. L'accesso avviene con email verificata.</p></div><span class="pill blue">${teachers.length} autorizzati</span></div>
-      <div class="grid grid-2 admin-teacher-layout"><div class="card"><h3>Aggiungi o aggiorna docente</h3>
+      <div class="section-heading"><div><h2>Gestione accessi autenticati</h2><p>Gestisci gli account autenticati. Le prenotazioni pubbliche dei docenti non dipendono da questo elenco.</p></div><span class="pill blue">${teachers.length} autorizzati</span></div>
+      <div class="grid grid-2 admin-teacher-layout"><div class="card"><h3>Aggiungi o aggiorna account</h3>
         <form id="admin-teacher-form"><div class="field"><label for="teacher-admin-email">Email istituzionale *</label><input id="teacher-admin-email" name="email" type="email" placeholder="nome.cognome@unipi.it" autocomplete="off" maxlength="254" required></div>
-        <div class="field" style="margin-top:16px"><label for="teacher-admin-role">Ruolo</label><select id="teacher-admin-role" name="role"><option value="teacher">Docente — può prenotare</option><option value="admin">Responsabile — può amministrare</option></select></div>
-        <button type="submit" class="btn btn-secondary" style="margin-top:18px">Salva autorizzazione →</button></form></div>
-        <div class="card"><h3>Permessi e sicurezza</h3><ul class="list-clean"><li>✓ I docenti possono prenotare le postazioni.</li><li>✓ I responsabili possono gestire colleghi, richieste e strumenti.</li><li>✓ La revoca impedisce nuove prenotazioni, ma non cancella quelle già confermate.</li><li>✓ Non è possibile revocare il proprio ruolo di responsabile.</li></ul></div></div>
+        <div class="field" style="margin-top:16px"><label for="teacher-admin-role">Ruolo</label><select id="teacher-admin-role" name="role"><option value="teacher">Docente — account storico</option><option value="admin">Responsabile — può amministrare</option></select></div>
+        <button type="submit" class="btn btn-secondary" style="margin-top:18px">Salva account →</button></form></div>
+        <div class="card"><h3>Permessi e sicurezza</h3><ul class="list-clean"><li>✓ Tutti gli indirizzi docente ammessi prenotano dal modulo pubblico, indipendentemente da questa lista.</li><li>✓ I responsabili possono gestire colleghi, richieste e strumenti.</li><li>✓ La revoca rimuove l'accesso autenticato, ma NON impedisce prenotazioni tramite il modulo pubblico.</li><li>✓ Non è possibile revocare il proprio ruolo di responsabile.</li></ul></div></div>
       <div class="table-wrap" style="margin-top:20px"><table><thead><tr><th>Indirizzo</th><th>Ruolo</th><th>Azioni</th></tr></thead><tbody>${rows||'<tr><td colspan="3">Nessun docente autorizzato.</td></tr>'}</tbody></table></div>
       ${state.mode==='demo'?'<p class="tiny muted" style="margin-top:10px">Modalità demo: le modifiche sono salvate solo nel tuo browser.</p>':''}
     </section>`;
   }
   function admin() {
     const may=state.role==='admin';const pending=state.requests.filter(x=>x.status==='pending');
-    return `${pageHead('Responsabile','Gestione laboratorio','Gestisci i docenti autorizzati, approva le richieste e controlla le prenotazioni.')}${modeNotice()}${roleGate('admin')}${may?`
+    return `${pageHead('Responsabile','Gestione laboratorio','Gestisci gli accessi autenticati, approva le richieste e controlla le prenotazioni.')}${modeNotice()}${roleGate('admin')}${may?`
       <div class="metrics"><div class="metric"><small>Richieste da valutare</small><strong>${pending.length}</strong></div><div class="metric"><small>Richieste approvate</small><strong>${state.requests.filter(x=>x.status==='approved').length}</strong></div><div class="metric"><small>Prenotazioni docenti</small><strong>${state.bookings.filter(x=>x.status==='active').length}</strong></div><div class="metric"><small>Postazioni operative</small><strong>${state.resources.filter(x=>x.is_active).length}</strong></div></div>${teacherManagement()}
       <section class="section"><h2>Richieste in attesa di approvazione</h2>${pending.length?`<div class="table-wrap"><table><thead><tr><th>Studente</th><th>Data</th><th>Attività / note</th><th>Azioni</th></tr></thead><tbody>${pending.map(x=>`<tr><td><strong>${esc(x.student_name)}</strong><br><span class="tiny muted">${esc(x.student_email)}</span></td><td>${humanTime(x.starts_at)}</td><td><strong>${esc(x.activity)}</strong><br><span class="tiny">${esc(x.notes)}</span></td><td><div class="action-row"><button class="btn btn-sm" data-action="approve-request" data-id="${esc(x.id)}">Approva</button><button class="btn btn-red btn-sm" data-action="reject-request" data-id="${esc(x.id)}">Rifiuta</button></div></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty"><h3>Nessuna richiesta da approvare</h3><p>Le nuove richieste appariranno automaticamente qui quando aggiorni la pagina.</p></div>`}</section>
       <section class="section"><h2>Stato postazioni</h2><div class="grid grid-4">${state.resources.map(x=>`<div class="card" style="padding:16px"><strong>${esc(x.code)}</strong><div class="tiny muted" style="margin:8px 0">${x.is_active?'Operativo':'In manutenzione'}</div><button class="btn btn-sm ${x.is_active?'btn-outline':'btn-secondary'}" data-action="toggle-resource" data-id="${x.id}">${x.is_active?'Disattiva':'Riattiva'}</button></div>`).join('')}</div></section><section class="section"><h2>Calendario prenotazioni</h2>${bookingTable()}</section>`:''}`;
@@ -217,8 +253,8 @@
       <div class="callout blue"><div><h3>Vuoi attivare il portale reale?</h3><p>Inserisci URL e chiave pubblica Supabase in <code>assets/config.js</code>, applica <code>supabase/schema.sql</code> e aggiungi i docenti autorizzati. Segui il README.</p></div></div>`;
     if(state.user)return `${pageHead('Account','Accesso effettuato','Le prenotazioni sono associate al tuo indirizzo verificato.')}
       <div class="card auth-box"><h3>${esc(state.user.email)}</h3><p>Ruolo riconosciuto: <strong>${state.role==='admin'?'Responsabile':state.role==='teacher'?'Docente autorizzato':'Utente / studente'}</strong></p><div class="action-row"><a class="btn btn-secondary" href="${state.role==='admin'?'#admin':state.role==='teacher'?'#teacher':'#student'}">Apri la tua area →</a><button class="btn btn-outline" data-action="logout">Esci</button></div></div>`;
-    return `${pageHead('Autenticazione','Accedi al laboratorio','Per prenotazioni e richieste è necessaria un’email verificata. I docenti devono essere presenti nell’elenco degli autorizzati.')}
-      <div class="card auth-box"><h3>Accesso tramite email</h3><p>Riceverai un collegamento personale di accesso. Controlla la casella e torna su questo sito.</p><form id="login-form"><div class="field"><label for="login-email">Indirizzo email</label><input name="email" id="login-email" type="email" autocomplete="email" placeholder="nome@unipi.it" required maxlength="254"></div><button class="btn btn-secondary" style="margin-top:20px" type="submit">Invia link di accesso →</button></form></div>`;
+    return `${pageHead('Amministrazione','Accesso responsabile','Il login serve soltanto per approvare le richieste e amministrare il laboratorio. Docenti e studenti utilizzano i moduli pubblici senza accesso.')}
+      <div class="card auth-box"><h3>Accesso responsabile tramite email</h3><p>Riceverai un collegamento personale di accesso. Controlla la casella e torna su questo sito.</p><form id="login-form"><div class="field"><label for="login-email">Indirizzo email</label><input name="email" id="login-email" type="email" autocomplete="email" placeholder="nome@unipi.it" required maxlength="254"></div><button class="btn btn-secondary" style="margin-top:20px" type="submit">Invia link di accesso →</button></form></div>`;
   }
   function activeRoute() {return (location.hash.replace(/^#/,'').split('/')[0]||'home');}
   function render() {
@@ -230,7 +266,7 @@
     document.querySelectorAll('[data-nav]').forEach(x=>x.classList.toggle('active',x.dataset.nav===route||(route==='exercise'&&x.dataset.nav==='exercises')));
     document.getElementById('mode-indicator').textContent=state.mode==='demo'?'DEMO':'ONLINE';
     document.getElementById('mode-indicator').classList.toggle('live',state.mode==='live');
-    document.getElementById('account-link').textContent=state.mode==='demo'?'Esplora demo':state.user?'Account':'Accedi';
+    document.getElementById('account-link').textContent=state.mode==='demo'?'Esplora demo':state.user?'Account':'Accesso responsabile';
     document.getElementById('footer-mode').textContent=state.mode==='demo'?'Demo locale · nessuna prenotazione reale':'Sistema di prenotazione connesso';
   }
   async function refresh() {await loadData();render();}
@@ -257,16 +293,22 @@
       state.bookings.push(...rows);saveDemo();rebuildBusy();return;
     }
     const start=localISO(f.date,f.start),end=localISO(f.date,f.end);
-    const {error}=await state.client.rpc('create_teacher_booking',{p_course:f.course,p_title:f.title||'Esercitazione RF',p_start:start,p_end:end,p_quantity:f.quantity,p_repeat:f.repeat});
+    const {error}=await state.client.rpc('submit_public_teacher_booking',{
+      p_email:f.email,p_code:f.code,p_course:f.course,p_title:f.title||'Esercitazione RF',
+      p_start:start,p_end:end,p_quantity:f.quantity,p_repeat:f.repeat
+    });
     if(error)throw error;
   }
   async function studentRequest(f) {
     const starts_at=localISO(f.date,f.start),ends_at=localISO(f.date,f.end);
     if(!validFuture(starts_at,ends_at))throw new Error('La richiesta deve riferirsi a una fascia futura.');
     if(state.mode==='demo') {
-      state.requests.unshift({id:uid(),student_id:'demo-student',student_name:f.name,student_email:'studente@esempio.it',activity:f.activity,notes:f.notes,starts_at,ends_at,status:'pending',resource_id:null,admin_note:null,created_at:new Date().toISOString()});saveDemo();return;
+      state.requests.unshift({id:uid(),student_id:'demo-student',student_name:f.name,student_email:f.email,activity:f.activity,notes:f.notes,starts_at,ends_at,status:'pending',resource_id:null,admin_note:null,created_at:new Date().toISOString()});saveDemo();return;
     }
-    const {error}=await state.client.rpc('create_student_request',{p_name:f.name,p_activity:f.activity,p_notes:f.notes,p_start:starts_at,p_end:ends_at});if(error)throw error;
+    const {error}=await state.client.rpc('submit_public_student_request',{
+      p_email:f.email,p_name:f.name,p_activity:f.activity,p_notes:f.notes,
+      p_start:starts_at,p_end:ends_at
+    });if(error)throw error;
   }
   async function decideRequest(id,decision) {
     if(state.mode==='demo') {
@@ -381,15 +423,21 @@
       const payload={date:d.date,start:s.start,end:s.end};
       if(!validFuture(localISO(payload.date,payload.start),localISO(payload.date,payload.end)))throw new Error('Scegli una fascia non ancora iniziata.');
       if(id==='teacher-form') {
-        if(state.mode!=='demo'&&!['teacher','admin'].includes(state.role))throw new Error('Solo i docenti autorizzati possono prenotare.');
+        const email=normalizedEmail(d.email);
+        if(!isTeacherEmail(email))throw new Error('Per prenotare come docente serve una email @unipi.it o @ing.unipi.it. Gli altri indirizzi devono usare Richiesta studente.');
+        const code=String(d.code||'').trim();
+        if(!expectedTeacherCode(email)||code!==expectedTeacherCode(email))throw new Error('Codice docente non valido. Usa il cognome dopo l’ultimo punto, con prima e ultima lettera maiuscole.');
         const q=Number(d.quantity),rep=Number(d.repeat);
         if(!Number.isInteger(q)||q<1||q>10||![1,2,4,6,8].includes(rep))throw new Error('Numero di strumenti o ripetizioni non valido.');
-        await teacherBooking({...payload,course:String(d.course||'').trim(),title:String(d.title||'').trim(),quantity:q,repeat:rep});
+        await teacherBooking({...payload,email,code,course:String(d.course||'').trim(),title:String(d.title||'').trim(),quantity:q,repeat:rep});
         notice(`Prenotazione confermata${rep>1?` per ${rep} sessioni`:''}.`);await refresh();return;
       }
       if(id==='student-form'){
+        const email=normalizedEmail(d.email);
+        if(!/^[a-z0-9._%+\-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email))throw new Error('Inserire una email valida.');
+        if(isTeacherEmail(email))throw new Error('Gli indirizzi docenti devono usare il modulo Prenotazione docenti.');
         if(!String(d.name||'').trim()||!String(d.notes||'').trim())throw new Error('Compila nome e descrizione della misura.');
-        await studentRequest({...payload,name:String(d.name).trim(),activity:String(d.activity),notes:String(d.notes).trim()});
+        await studentRequest({...payload,email,name:String(d.name).trim(),activity:String(d.activity),notes:String(d.notes).trim()});
         notice('Richiesta inviata: in attesa di approvazione.');await refresh();return;
       }
     }catch(err){notice(err.message||'Impossibile completare l’operazione.','error');}
