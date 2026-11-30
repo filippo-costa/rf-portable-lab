@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101f37">
+  <meta name="description" content="RF Portable Lab: prenotazioni delle postazioni LiteVNA, esercitazioni RF e risorse didattiche.">
+  <title>RF Portable Lab · Laboratorio didattico RF</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script defer src="assets/config.js"></script>
+  <script defer src="content/exercises.js"></script>
+  <script defer src="assets/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Vai al contenuto</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#home" aria-label="RF Portable Lab, home">
+        <span class="brand-icon"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="3" fill="currentColor"/><path d="M13 13a10 10 0 0 0 0 14M27 13a10 10 0 0 1 0 14M8 8a17 17 0 0 0 0 24M32 8a17 17 0 0 1 0 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+        <span class="brand-type"><strong>RF PORTABLE LAB</strong><small>Laboratorio didattico RF</small></span>
+      </a>
+      <nav class="desktop-nav" aria-label="Navigazione principale">
+        <a href="#home" data-nav="home">Home</a>
+        <a href="#calendar" data-nav="calendar">Calendario</a>
+        <a href="#exercises" data-nav="exercises">Esercitazioni</a>
+        <a href="#library" data-nav="library">Risorse</a>
+        <a href="#resources" data-nav="resources">Strumenti</a>
+      </nav>
+      <div class="top-actions">
+        <span id="mode-indicator" class="mode-indicator">Demo</span>
+        <a href="#account" id="account-link" class="btn btn-outline btn-sm">Accesso</a>
+        <button class="mobile-menu" id="mobile-menu" aria-label="Apri menu" aria-expanded="false">☰</button>
+      </div>
+    </div>
+    <nav id="mobile-nav" class="mobile-nav" hidden aria-label="Navigazione mobile">
+      <a href="#home">Home</a><a href="#calendar">Calendario</a><a href="#teacher">Docenti</a><a href="#student">Studenti</a><a href="#exercises">Esercitazioni</a><a href="#library">Risorse</a><a href="#resources">Strumenti</a><a href="#account">Accesso</a>
+    </nav>
+  </header>
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+  <main id="main"><div id="app" class="container app-loading"><div class="spinner"></div><p>Caricamento laboratorio...</p></div></main>
+  <footer class="site-footer"><div class="container footer-inner"><div><strong>RF Portable Lab</strong><p>Strumenti · Misure · Formazione</p></div><div>Progetto didattico espandibile · <a href="#library">Documentazione e codice</a><br><span id="footer-mode">Versione dimostrativa</span></div></div></footer>
+</body>
+</html>
