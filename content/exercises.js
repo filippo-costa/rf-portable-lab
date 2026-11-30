@@ -7,7 +7,7 @@ window.RF_EXERCISES = [
     equipment:['LiteVNA','Kit di calibrazione compatibile','Cavi SMA','Carico 50 Ω'],
     steps:['Ispezionare e pulire connettori e cavi, senza applicare coppie eccessive.','Impostare intervallo di frequenza, punti di scansione e parametri S desiderati.','Eseguire la calibrazione seguendo il firmware/software disponibile, collegando correttamente ciascuno standard.','Misurare un carico da 50 Ω e verificare che |S11| sia piccolo nel range scelto.','Collegare un cavo o un dispositivo noto e valutare l’effetto dell’eventuale spostamento del piano di riferimento.','Salvare impostazioni e misura in formato Touchstone quando disponibile.'],
     questions:['Perché calibrare nuovamente dopo avere cambiato i cavi?','Quali errori introduce uno standard di calibrazione non adatto alla banda?'],
-    files:[['Scheda esercitazione','docs/esercitazioni/E01_calibrazione.md'],['Script di analisi Python','python/plot_touchstone.py']]
+    files:[['Scheda esercitazione','docs/esercitazioni/E01_calibrazione.md'],['Script MATLAB','matlab/plot_sparameters.m'],['Script Python','python/plot_touchstone.py']]
   },
   {
     id:'E02',slug:'impedenza',title:'Impedenza, S₁₁ e carta di Smith',level:'Base',minutes:120,category:'Parametri S',
@@ -47,7 +47,7 @@ window.RF_EXERCISES = [
     equipment:['LiteVNA','Antenna RF compatibile','Cavo SMA','Kit SOL'],
     steps:['Definire banda di interesse e piano di calibrazione.','Misurare S11 con l’antenna lontana da oggetti metallici e dal corpo.','Individuare frequenza del minimo di |S11| e intervallo con return loss migliore di 10 dB, se presente.','Ripetere spostando intenzionalmente l’antenna o il cavo e confrontare.','Documentare geometria e condizioni ambientali insieme ai risultati.'],
     questions:['Perché il minimo di S11 non coincide necessariamente con il massimo rendimento?','In che modo la presenza di una mano altera la misura?'],
-    files:[['Scheda esercitazione','docs/esercitazioni/E05_antenne.md'],['Dataset simulato .s1p','datasets/antenna_demo_SIMULATO.s1p'],['Script Python','python/plot_touchstone.py']]
+    files:[['Scheda esercitazione','docs/esercitazioni/E05_antenne.md'],['Dataset simulato .s1p','datasets/antenna_demo_SIMULATO.s1p'],['Script MATLAB','matlab/plot_sparameters.m'],['Script Python','python/plot_touchstone.py']]
   },
   {
     id:'E06',slug:'touchstone',title:'Elaborazione dei dati con MATLAB e Python',level:'Base',minutes:90,category:'Analisi dati',

@@ -12,8 +12,68 @@
   <script defer src="assets/config.js"></script>
   <script defer src="content/exercises.js"></script>
   <script defer src="assets/app.js"></script>
+  <!-- Personalizzazione del riconoscimento al progetto: indipendente da app.js -->
+  <style>
+    /* Testata con composizione centrata: loghi ai lati, nome progetto in asse. */
+    .unipi-masthead {background:#fff;border-top:4px solid #00558c;border-bottom:1px solid #e3eaf0}
+    .unipi-masthead-inner {max-width:1512px;margin:0 auto;padding:10px 38px;display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,1.05fr) minmax(0,1fr);align-items:center;column-gap:24px;min-height:117px}
+    .unipi-masthead-link {display:flex;align-items:center;justify-self:start;line-height:0;min-width:0}
+    .unipi-masthead-link:focus-visible {outline:3px solid #0ba8a0;outline-offset:4px}
+    .unipi-masthead-logo {display:block;width:300px;max-width:100%;height:auto;object-fit:contain}
+    .unipi-masthead-info {display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;min-width:0;min-height:72px;padding:0 16px;border-left:1px solid #d5e0e9;border-right:1px solid #d5e0e9}
+    .unipi-project-title {color:#00558c;font-family:Manrope,system-ui,sans-serif;font-size:23px;letter-spacing:-.02em;line-height:1.2}
+    .unipi-project-subtitle {color:#5d7085;font-size:12px;line-height:1.4}
+    .unipi-masthead-dii {justify-self:end;display:block;width:360px;max-width:100%;height:auto;object-fit:contain}
+    .topbar {box-shadow:0 5px 16px rgba(13,50,82,.04)}
+    @media (max-width:1120px) {
+      .unipi-masthead-inner {grid-template-columns:minmax(0,1fr) minmax(245px,1.1fr) minmax(0,1fr);gap:14px;padding:10px 24px;min-height:104px}
+      .unipi-masthead-logo {width:260px}
+      .unipi-masthead-dii {width:295px}
+      .unipi-masthead-info {padding:0 10px;min-height:64px}
+      .unipi-project-title {font-size:20px}
+      .unipi-project-subtitle {font-size:11px}
+    }
+    @media (max-width:760px) {
+      .unipi-masthead-inner {grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'unipi dii' 'info info';gap:9px 16px;padding:11px 20px;min-height:0}
+      .unipi-masthead-link {grid-area:unipi}
+      .unipi-masthead-logo {width:250px}
+      .unipi-masthead-dii {grid-area:dii;width:285px}
+      .unipi-masthead-info {grid-area:info;min-height:0;border-left:0;border-right:0;border-top:1px solid #e3eaf0;padding:9px 0 0}
+      .unipi-project-title {font-size:19px}
+    }
+    @media (max-width:440px) {
+      .unipi-masthead-inner {padding:10px 15px;gap:8px 11px}
+      .unipi-masthead-logo {width:170px}
+      .unipi-masthead-dii {width:185px}
+      .unipi-project-title {font-size:18px}
+      .unipi-project-subtitle {font-size:11px}
+    }
+    .rf-project-credit {background:#fff;border-top:1px solid #e4e9f1;padding:30px 0}
+    .rf-project-credit-inner {display:flex;align-items:center;gap:40px}
+    .rf-project-credit-logo {width:248px;max-width:100%;height:auto;flex-shrink:0;display:block}
+    .rf-project-credit-copy {max-width:700px}
+    .rf-project-credit-copy .rf-credit-label {color:#087c83;font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 7px}
+    .rf-project-credit-copy h2 {font-size:19px;letter-spacing:normal;color:#172a42;margin:0 0 7px}
+    .rf-project-credit-copy p {font-size:13px;line-height:1.55;color:#53657c;margin:0}
+    @media (max-width:650px) {
+      .rf-project-credit-inner {flex-direction:column;align-items:flex-start;gap:17px}
+      .rf-project-credit-logo {width:220px}
+    }
+  </style>
 </head>
 <body>
+  <div class="unipi-masthead">
+    <div class="unipi-masthead-inner">
+      <a class="unipi-masthead-link" href="https://www.unipi.it/" target="_blank" rel="noopener noreferrer" aria-label="Università di Pisa, sito ufficiale (si apre in una nuova scheda)">
+        <img class="unipi-masthead-logo" src="assets/logo-unipi-orizzontale.png" alt="Università di Pisa" width="300" height="102" decoding="async">
+      </a>
+      <div class="unipi-masthead-info">
+        <strong class="unipi-project-title">RF Hands-On Lab</strong>
+        <span class="unipi-project-subtitle">Laboratorio didattico di misure a radiofrequenza</span>
+      </div>
+      <img class="unipi-masthead-dii" src="assets/logo-dii.png" alt="Dipartimento di Ingegneria dell'Informazione, Università di Pisa" width="360" height="74" decoding="async">
+    </div>
+  </div>
   <a class="skip-link" href="#main">Vai al contenuto</a>
   <header class="topbar">
     <div class="topbar-inner">
@@ -40,6 +100,16 @@
   </header>
   <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
   <main id="main"><div id="app" class="container app-loading"><div class="spinner"></div><p>Caricamento laboratorio...</p></div></main>
+  <section class="rf-project-credit" aria-labelledby="rf-project-credit-title">
+    <div class="container rf-project-credit-inner">
+      <img class="rf-project-credit-logo" src="assets/logo-unipi.png" alt="Università di Pisa" width="248" height="84" loading="lazy">
+      <div class="rf-project-credit-copy">
+        <p class="rf-credit-label">Progetto e ringraziamenti</p>
+        <h2 id="rf-project-credit-title">RF HANDS-ON LAB</h2>
+        <p>Questo portale supporta le attività di <strong>RF HANDS-ON LAB – Misure a radiofrequenza in aula e materiali didattici aperti co-prodotti dagli studenti</strong>, iniziativa proposta nell'ambito dei <strong>Progetti Speciali per la Didattica</strong> dell'Università di Pisa, a.a. 2026/2027, presso il Dipartimento di Ingegneria dell'Informazione.</p>
+      </div>
+    </div>
+  </section>
   <footer class="site-footer"><div class="container footer-inner"><div><strong>RF Portable Lab</strong><p>Strumenti · Misure · Formazione</p></div><div>Progetto didattico espandibile · <a href="#library">Documentazione e codice</a><br><span id="footer-mode">Versione dimostrativa</span></div></div></footer>
 </body>
 </html>

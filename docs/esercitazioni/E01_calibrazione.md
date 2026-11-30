@@ -39,6 +39,7 @@ Da consegnare: impostazioni dello sweep, grafico S11 del carico adattato e breve
 
 ## File a corredo
 
+- Script MATLAB: `matlab/plot_sparameters.m`
 - Script di analisi Python: `python/plot_touchstone.py`
 
 ---

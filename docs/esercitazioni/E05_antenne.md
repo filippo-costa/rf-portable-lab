@@ -39,6 +39,7 @@ Da consegnare: grafico S11, frequenza di risonanza, banda con return loss oltre 
 ## File a corredo
 
 - Dataset simulato .s1p: `datasets/antenna_demo_SIMULATO.s1p`
+- Script MATLAB: `matlab/plot_sparameters.m`
 - Script Python: `python/plot_touchstone.py`
 
 ---
