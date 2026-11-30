@@ -373,7 +373,7 @@
       if(id==='login-form') {
         const email=String(d.email||'').trim();
         if(!email.includes('@'))throw new Error('Inserire un indirizzo email valido.');
-        const {error}=await state.client.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname+'#account'}});if(error)throw error;
+        const {error}=await state.client.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
         notice('Ti abbiamo inviato un link di accesso. Controlla la casella email.');return;
       }
       const s=slots.find(x=>x.start===d.slot);
